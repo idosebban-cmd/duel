@@ -3,6 +3,8 @@ import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 
 export default defineConfig({
+  // Relative paths, so the build works from any folder or host.
+  base: './',
   plugins: [react(), tailwindcss()],
   // Stops Vite picking up the parent project's postcss.config.js.
   css: { postcss: { plugins: [] } },
