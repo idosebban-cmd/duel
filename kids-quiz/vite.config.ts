@@ -10,6 +10,6 @@ export default defineConfig({
   css: { postcss: { plugins: [] } },
   // `host: true` lets a tablet on the same wifi open the dev server.
   server: { host: true },
-  // All 300 questions ship in one bundle on purpose, so the app works offline once loaded.
+  // All 600 questions ship in one bundle on purpose, so the app works offline once loaded.
   build: { chunkSizeWarningLimit: 1500 },
 })

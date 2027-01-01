@@ -1,6 +1,6 @@
 # Wonder Why
 
-A quiz app for curious kids: 30 topics, 300 questions, and a fun fact behind every answer.
+A quiz app for curious kids: 60 topics, 600 questions, and a fun fact behind every answer.
 It is separate from the Duel app in the parent folder and shares no code with it.
 
 ## Run it
@@ -17,7 +17,7 @@ Once the page has loaded, it needs no internet. Scores are saved in that browser
 ## Add a topic
 
 Drop a file into `src/data/quizzes/<subject>/`, named `<number>-<topic-id>.ts`, such as
-`science/31-magnets.ts`. It appears in the app by itself. The number sets its place in the list.
+`science/61-magnets.ts`. It appears in the app by itself. The number sets its place in the list.
 
 ```ts
 import type { QuizFile } from '../../types'
