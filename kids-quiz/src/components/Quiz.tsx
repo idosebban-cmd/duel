@@ -27,13 +27,17 @@ const praise = ['Correct!', 'Correct! Brilliant thinking.', 'Correct! You worked
 export function Quiz({ title, emoji, makeRound, onFinish, onPlayAgain }: Props) {
   const [round] = useState(makeRound)
   const [index, setIndex] = useState(0)
-  const [chosen, setChosen] = useState<RoundOption | null>(null)
-  const [score, setScore] = useState(0)
-  const [hintOpen, setHintOpen] = useState(false)
+  const [picks, setPicks] = useState<(RoundOption | null)[]>(() => round.map(() => null))
+  const [hints, setHints] = useState<boolean[]>(() => round.map(() => false))
   const [done, setDone] = useState(false)
   const speech = useSpeech()
   const heading = useRef<HTMLHeadingElement>(null)
   const feedback = useRef<HTMLDivElement>(null)
+  const justChose = useRef(false)
+
+  const chosen = picks[index]
+  const hintOpen = hints[index]
+  const score = picks.filter((p) => p?.correct).length
 
   useEffect(() => {
     heading.current?.focus({ preventScroll: true })
@@ -41,10 +45,12 @@ export function Quiz({ title, emoji, makeRound, onFinish, onPlayAgain }: Props) 
   }, [index])
 
   useEffect(() => {
-    if (!chosen) return
+    // Only after a fresh answer: looking back at an old one should start at the question.
+    if (!justChose.current) return
+    justChose.current = false
     const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     feedback.current?.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'nearest' })
-  }, [chosen])
+  }, [picks])
 
   if (done) {
     return <Results title={title} emoji={emoji} score={score} total={round.length} onPlayAgain={onPlayAgain} />
@@ -58,22 +64,24 @@ export function Quiz({ title, emoji, makeRound, onFinish, onPlayAgain }: Props) 
   const choose = (option: RoundOption) => {
     if (chosen) return
     speech.stop()
-    setChosen(option)
-    if (option.correct) setScore((s) => s + 1)
+    justChose.current = true
+    setPicks(picks.map((p, i) => (i === index ? option : p)))
   }
 
-  const next = () => {
+  const goTo = (i: number) => {
     speech.stop()
-    if (isLast) {
-      onFinish(score, round.length)
-      setDone(true)
-      window.scrollTo(0, 0)
-      return
-    }
-    setChosen(null)
-    setHintOpen(false)
-    setIndex(index + 1)
+    setIndex(i)
   }
+
+  const finish = () => {
+    speech.stop()
+    onFinish(score, round.length)
+    setDone(true)
+    window.scrollTo(0, 0)
+  }
+
+  const firstUnanswered = picks.indexOf(null)
+  const allAnswered = firstUnanswered === -1
 
   const optionPart = (o: RoundOption, i: number): SpeechPart => ({ id: `option-${i}`, text: `${LETTERS[i]}. ${o.text}` })
 
@@ -92,24 +100,18 @@ export function Quiz({ title, emoji, makeRound, onFinish, onPlayAgain }: Props) 
             ⭐ {score} <span className="font-medium">right</span>
           </p>
         </div>
-        <div className="mt-4 flex items-center gap-4">
-          <p className="shrink-0 font-display text-lg font-medium" id="progress-label">
-            Question {index + 1} of {round.length}
-          </p>
-          <div
-            role="progressbar"
-            aria-labelledby="progress-label"
-            aria-valuemin={0}
-            aria-valuemax={round.length}
-            aria-valuenow={index + (chosen ? 1 : 0)}
-            className="h-4 grow overflow-hidden rounded-full bg-white"
-          >
-            <div
-              className="h-full rounded-full transition-[width] duration-500"
-              style={{ width: `${((index + (chosen ? 1 : 0)) / round.length) * 100}%`, background: discipline.color }}
-            />
-          </div>
-        </div>
+        <p className="mt-4 font-display text-lg font-medium">
+          Question {index + 1} of {round.length}
+        </p>
+        <nav aria-label="Questions" className="mt-1">
+          <ol className="flex gap-1 sm:gap-2">
+            {picks.map((pick, i) => (
+              <li key={i} className="grow basis-0">
+                <QuestionTab number={i + 1} pick={pick} current={i === index} onClick={() => goTo(i)} />
+              </li>
+            ))}
+          </ol>
+        </nav>
       </header>
 
       <main className="mt-6 grow">
@@ -139,7 +141,7 @@ export function Quiz({ title, emoji, makeRound, onFinish, onPlayAgain }: Props) 
           {!chosen && !hintOpen && (
             <button
               type="button"
-              onClick={() => setHintOpen(true)}
+              onClick={() => setHints(hints.map((h, i) => h || i === index))}
               className="min-h-12 rounded-full border-2 border-ink bg-white px-5 font-display text-lg font-medium hover:bg-sun"
             >
               💡 Need a hint?
@@ -171,7 +173,7 @@ export function Quiz({ title, emoji, makeRound, onFinish, onPlayAgain }: Props) 
         </ul>
 
         {chosen && (
-          <div ref={feedback} className="mt-5 scroll-mb-32 space-y-4" role="status">
+          <div ref={feedback} className="mt-5 scroll-mb-48 space-y-4" role="status">
             <Feedback
               speech={speech}
               id="chosen"
@@ -186,20 +188,91 @@ export function Quiz({ title, emoji, makeRound, onFinish, onPlayAgain }: Props) 
         )}
       </main>
 
-      {chosen ? (
-        <div className="sticky bottom-0 -mx-4 mt-6 bg-sky/95 px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] sm:-mx-6 sm:px-6">
+      <div className="sticky bottom-0 -mx-4 mt-6 bg-sky/95 px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] sm:-mx-6 sm:px-6">
+        {allAnswered && !isLast && (
           <button
             type="button"
-            onClick={next}
-            className="min-h-16 w-full rounded-2xl border-b-8 border-black/40 bg-ink font-display text-2xl font-semibold text-white active:translate-y-1 active:border-b-4"
+            onClick={finish}
+            className="mb-3 min-h-12 w-full rounded-2xl bg-sun font-display text-xl font-semibold"
           >
-            {isLast ? 'See my results →' : 'Next question →'}
+            See my results →
           </button>
+        )}
+        <div className="flex gap-3">
+          {index > 0 && (
+            <button
+              type="button"
+              onClick={() => goTo(index - 1)}
+              aria-label="Back to the question before"
+              className="min-h-16 shrink-0 rounded-2xl border-2 border-ink bg-white px-5 font-display text-2xl font-semibold hover:bg-sun"
+            >
+              ← Back
+            </button>
+          )}
+          {!isLast ? (
+            <ForwardButton onClick={() => goTo(index + 1)} quiet={!chosen}>
+              {chosen ? 'Next question →' : 'Skip for now →'}
+            </ForwardButton>
+          ) : allAnswered ? (
+            <ForwardButton onClick={finish}>See my results →</ForwardButton>
+          ) : firstUnanswered !== index ? (
+            <ForwardButton onClick={() => goTo(firstUnanswered)} quiet={!chosen}>
+              Go to question {firstUnanswered + 1} →
+            </ForwardButton>
+          ) : (
+            <p className="flex grow items-center justify-center text-center font-display text-xl font-medium">
+              Pick an answer to finish
+            </p>
+          )}
         </div>
-      ) : (
-        <div className="h-10" />
-      )}
+      </div>
     </div>
+  )
+}
+
+function ForwardButton(props: { onClick: () => void; quiet?: boolean; children: React.ReactNode }) {
+  return (
+    <button
+      type="button"
+      onClick={props.onClick}
+      className={`min-h-16 grow rounded-2xl px-2 font-display text-2xl font-semibold ${
+        props.quiet
+          ? 'border-2 border-ink bg-white hover:bg-sun'
+          : 'border-b-8 border-black/40 bg-ink text-white active:translate-y-1 active:border-b-4'
+      }`}
+    >
+      {props.children}
+    </button>
+  )
+}
+
+interface QuestionTabProps {
+  number: number
+  pick: RoundOption | null
+  current: boolean
+  onClick: () => void
+}
+
+/** One step of the progress strip. Tapping it jumps to that question. */
+function QuestionTab({ number, pick, current, onClick }: QuestionTabProps) {
+  const state = pick ? (pick.correct ? 'right' : 'not right') : 'not answered yet'
+  const look = pick ? (pick.correct ? 'bg-good text-white' : 'bg-oops text-white') : 'bg-white text-ink'
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-current={current ? 'step' : undefined}
+      aria-label={`Question ${number}, ${state}`}
+      className="flex h-12 w-full items-center"
+    >
+      <span
+        className={`flex h-9 w-full items-center justify-center rounded-full font-display text-base font-semibold ${look} ${
+          current ? 'ring-4 ring-ink' : ''
+        }`}
+      >
+        {pick ? (pick.correct ? '✓' : '✗') : number}
+      </span>
+    </button>
   )
 }
 
