@@ -1,0 +1,49 @@
+@import 'tailwindcss';
+
+@theme {
+  /* Andika was drawn for people learning to read: clear a, g, I and l. */
+  --font-body: 'Andika', 'Comic Sans MS', sans-serif;
+  --font-display: 'Fredoka Variable', 'Andika', sans-serif;
+  --color-ink: #17294a;
+  --color-ink-soft: #465a7d;
+  --color-sky: #dff0fa;
+  --color-sun: #ffcf3f;
+  --color-sun-deep: #e0a800;
+  --color-good: #17803d;
+  --color-good-tint: #cdf3d8;
+  --color-oops: #b8430a;
+  --color-oops-tint: #ffdcc4;
+  --animate-pop: pop 0.3s ease-out;
+  --animate-fall: fall linear forwards;
+
+  @keyframes pop {
+    from { opacity: 0; transform: translateY(12px); }
+  }
+  @keyframes fall {
+    from { transform: translate3d(0, -12vh, 0) rotate(0deg); }
+    to { transform: translate3d(var(--drift), 112vh, 0) rotate(var(--turn)); }
+  }
+}
+
+@layer base {
+  body {
+    @apply bg-sky font-body text-ink antialiased;
+  }
+  button {
+    @apply cursor-pointer touch-manipulation;
+  }
+  :focus-visible {
+    outline: 4px solid var(--color-ink);
+    outline-offset: 3px;
+  }
+  h1:focus, h2:focus {
+    outline: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after {
+    animation-duration: 1ms !important;
+    transition-duration: 1ms !important;
+  }
+}
